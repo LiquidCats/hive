@@ -28,6 +28,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - go-mod:/go/pkg/mod
       - go-build:/root/.cache/go-build
+    depends_on:
+      - nats
     networks:
       - messaging
 
