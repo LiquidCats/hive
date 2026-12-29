@@ -13,12 +13,12 @@ export class ApiError extends Error {
   }
 }
 
-// The one BFF fetch helper: session cookie included, JSON in and out, server error message surfaced.
+// The one API fetch helper: adds /api, session cookie included, JSON in and out, server error message surfaced.
 export async function fetchJSON<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${API_URL}/api${path}`, {
     method: init.method ?? 'GET',
     credentials: 'include', // session cookie on cross-origin API; needs CORS allow-credentials
     headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
