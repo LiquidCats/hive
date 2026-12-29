@@ -5,9 +5,9 @@ SHELL := /bin/sh
 ROOT_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 
 CONTAINER_RUNTIME ?= docker
-GO_VERSION ?= 1.27.1
+GO_VERSION ?= 1.27.4
 GOLANGCI_LINT_VERSION ?= 2.13.2
-MOCKERY_VERSION ?= 3.7
+MOCKERY_VERSION ?= 3.9
 SQLC_VERSION ?= 1.31.1
 
 BUF_IMAGE ?= bufbuild/buf
