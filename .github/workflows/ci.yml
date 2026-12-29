@@ -34,4 +34,4 @@ jobs:
       # Keep in sync with GOLANGCI_LINT_VERSION in the Makefile.
       - uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.13.2
+          version: v2.16.0
