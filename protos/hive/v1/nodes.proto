@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package hive.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+// NodeService manages Docker Swarm nodes. Users list; everything else needs an admin.
+service NodeService {
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
+    option (google.api.http) = {get: "/api/nodes"};
+  }
+  // GetJoinInfo needs an admin: a join token lets any host join the swarm.
+  rpc GetJoinInfo(GetJoinInfoRequest) returns (GetJoinInfoResponse) {
+    option (google.api.http) = {get: "/api/nodes/join"};
+  }
+  rpc SetNodeRole(SetNodeRoleRequest) returns (SetNodeRoleResponse) {
+    option (google.api.http) = {
+      put: "/api/nodes/{id}/role"
+      body: "*"
+    };
+  }
+  rpc SetNodeAvailability(SetNodeAvailabilityRequest) returns (SetNodeAvailabilityResponse) {
+    option (google.api.http) = {
+      put: "/api/nodes/{id}/availability"
+      body: "*"
+    };
+  }
+  rpc RemoveNode(RemoveNodeRequest) returns (RemoveNodeResponse) {
+    option (google.api.http) = {delete: "/api/nodes/{id}"};
+  }
+}
+
+message Node {
+  string id = 1;
+  string hostname = 2;
+  // manager or worker.
+  string role = 3;
+  bool leader = 4;
+  // ready, down, disconnected or unknown.
+  string state = 5;
+  // active, pause or drain.
+  string availability = 6;
+  string addr = 7;
+  // Docker engine version.
+  string engine = 8;
+  string os = 9;
+  string arch = 10;
+  // double, because protobuf writes int64 as a JSON string.
+  double nano_cpus = 11;
+  double memory_bytes = 12;
+}
+
+message ListNodesRequest {}
+message ListNodesResponse {
+  repeated Node nodes = 1;
+}
+
+message GetJoinInfoRequest {}
+message GetJoinInfoResponse {
+  string worker_token = 1;
+  string manager_token = 2;
+  // host:port of the leader.
+  string manager_addr = 3;
+}
+
+message SetNodeRoleRequest {
+  string id = 1 [(buf.validate.field).string.pattern = "^[a-z0-9]{1,64}$"];
+  // manager or worker.
+  string role = 2 [(buf.validate.field).cel = {
+    id: "invalid_node_role"
+    message: "Role must be manager or worker"
+    expression: "this in ['manager', 'worker']"
+  }];
+}
+message SetNodeRoleResponse {}
+
+message SetNodeAvailabilityRequest {
+  string id = 1 [(buf.validate.field).string.pattern = "^[a-z0-9]{1,64}$"];
+  // active, pause or drain.
+  string availability = 2 [(buf.validate.field).cel = {
+    id: "invalid_node_availability"
+    message: "Availability must be active, pause or drain"
+    expression: "this in ['active', 'pause', 'drain']"
+  }];
+}
+message SetNodeAvailabilityResponse {}
+
+message RemoveNodeRequest {
+  string id = 1 [(buf.validate.field).string.pattern = "^[a-z0-9]{1,64}$"];
+  // Removes a node that is not down.
+  bool force = 2;
+}
+message RemoveNodeResponse {}

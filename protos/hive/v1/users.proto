@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package hive.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// UserService manages users. Every method needs the owner.
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (google.api.http) = {get: "/api/users"};
+  }
+  // EnableUser approves a pending user or enables a disabled one, as a user.
+  rpc EnableUser(EnableUserRequest) returns (EnableUserResponse) {
+    option (google.api.http) = {
+      post: "/api/users/{id}/enable"
+      body: "*"
+    };
+  }
+  // DisableUser disables and demotes the user and ends the sessions of the user.
+  rpc DisableUser(DisableUserRequest) returns (DisableUserResponse) {
+    option (google.api.http) = {
+      post: "/api/users/{id}/disable"
+      body: "*"
+    };
+  }
+  rpc SetUserRole(SetUserRoleRequest) returns (SetUserRoleResponse) {
+    option (google.api.http) = {
+      post: "/api/users/{id}/role"
+      body: "*"
+    };
+  }
+}
+
+message User {
+  string id = 1;
+  string username = 2;
+  // owner, admin or user.
+  string role = 3;
+  // Awaiting approval or disabled.
+  bool disabled = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ListUsersRequest {
+  // next_cursor or previous_cursor of a page; absent for the first page.
+  optional string cursor = 1 [(buf.validate.field).cel = {
+    id: "bad_request"
+    message: "Malformed cursor"
+    expression: "this.matches('^(after|before):[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')"
+  }];
+}
+message ListUsersResponse {
+  // Up to 10 users, oldest first.
+  repeated User users = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // Absent on the first page.
+  optional string previous_cursor = 3;
+}
+
+message EnableUserRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+message EnableUserResponse {}
+
+message DisableUserRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+message DisableUserResponse {}
+
+message SetUserRoleRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // admin or user.
+  string role = 2 [(buf.validate.field).cel = {
+    id: "invalid_role"
+    message: "Role must be admin or user"
+    expression: "this in ['admin', 'user']"
+  }];
+}
+message SetUserRoleResponse {}

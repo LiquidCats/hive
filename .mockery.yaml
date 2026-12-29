@@ -15,15 +15,40 @@ packages:
       recursive: true
       all: true
 
-  github.com/LiquidCats/hive/internal/modules/bff/internal/core/app/ports:
+  # Module mocks use internal types of the module, so they must live inside it.
+  github.com/LiquidCats/hive/internal/modules/auth/internal/core/app/ports:
     config:
       pkgname: mocks
-      dir: "internal/modules/bff/tests/mocks"
+      dir: "internal/modules/auth/tests/mocks"
     interfaces:
-      UserRepository:
-      SessionRepository:
-      CredentialRepository:
-      CeremonyRepository:
-      RepoRepository:
-      GitRemote:
+      TxManager:
+
+  github.com/LiquidCats/hive/internal/modules/auth/internal/adapter/outbound/database:
+    config:
+      pkgname: mocks
+      dir: "internal/modules/auth/tests/mocks"
+      include-auto-generated: true # sqlc writes the interface
+    interfaces:
+      Querier:
+
+  github.com/LiquidCats/hive/internal/modules/nodes/internal/core/app/ports:
+    config:
+      pkgname: mocks
+      dir: "internal/modules/nodes/tests/mocks"
+    interfaces:
       Swarm:
+
+  github.com/LiquidCats/hive/internal/modules/repositories/internal/core/app/ports:
+    config:
+      pkgname: mocks
+      dir: "internal/modules/repositories/tests/mocks"
+    interfaces:
+      GitRemote:
+
+  github.com/LiquidCats/hive/internal/modules/repositories/internal/adapter/outbound/database:
+    config:
+      pkgname: mocks
+      dir: "internal/modules/repositories/tests/mocks"
+      include-auto-generated: true # sqlc writes the interface
+    interfaces:
+      Querier:

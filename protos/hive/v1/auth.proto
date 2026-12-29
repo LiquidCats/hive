@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package hive.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+
+// AuthService signs users in with passkeys.
+//
+// The session value never travels in a message: requests carry it in the x-hive-session metadata, and replies that
+// start or end a session set the cookie with the set-cookie metadata.
+//
+// The WebAuthn payloads are opaque here: the W3C specification defines them and go-webauthn parses them.
+service AuthService {
+  // CreateChallenge starts a registration.
+  rpc CreateChallenge(CreateChallengeRequest) returns (CreateChallengeResponse) {
+    option (google.api.http) = {
+      post: "/api/webauthn/register/start"
+      body: "*"
+      response_body: "options"
+    };
+  }
+  // CreateChallengeOut finishes a registration. Only an active user gets a session.
+  rpc CreateChallengeOut(CreateChallengeOutRequest) returns (CreateChallengeOutResponse) {
+    option (google.api.http) = {
+      post: "/api/webauthn/register/finish"
+      body: "credential"
+    };
+  }
+  // LoginChallenge starts a login without a username.
+  rpc LoginChallenge(LoginChallengeRequest) returns (LoginChallengeResponse) {
+    option (google.api.http) = {
+      post: "/api/webauthn/login/start"
+      body: "*"
+      response_body: "options"
+    };
+  }
+  // LoginChallengeOut finishes a login and starts a session.
+  rpc LoginChallengeOut(LoginChallengeOutRequest) returns (LoginChallengeOutResponse) {
+    option (google.api.http) = {
+      post: "/api/webauthn/login/finish"
+      body: "credential"
+    };
+  }
+
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option (google.api.http) = {get: "/api/auth/session"};
+  }
+  // Logout is public, so that an expired session can still clear its cookie.
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (google.api.http) = {
+      post: "/api/auth/logout"
+      body: "*"
+    };
+  }
+
+  // Authenticate exchanges a session for a short-lived identity token. Only the gateway calls it: it has no HTTP route.
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+}
+
+message CreateChallengeRequest {
+  // Case-insensitive, stored in lowercase.
+  string username = 1 [(buf.validate.field).cel = {
+    id: "invalid_username"
+    message: "Username must be 3 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit"
+    expression: "this.matches('^\\\\s*[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}\\\\s*$')"
+  }];
+}
+message CreateChallengeResponse {
+  google.protobuf.Struct options = 1;
+}
+
+message CreateChallengeOutRequest {
+  google.protobuf.Struct credential = 1 [(buf.validate.field).required = true];
+}
+message CreateChallengeOutResponse {
+  // active or pending_approval.
+  string status = 1;
+}
+
+message LoginChallengeRequest {}
+message LoginChallengeResponse {
+  google.protobuf.Struct options = 1;
+}
+
+message LoginChallengeOutRequest {
+  google.protobuf.Struct credential = 1 [(buf.validate.field).required = true];
+}
+message LoginChallengeOutResponse {}
+
+message GetSessionRequest {}
+message GetSessionResponse {
+  string id = 1;
+  string username = 2;
+  // owner, admin or user.
+  string role = 3;
+}
+
+message LogoutRequest {}
+message LogoutResponse {}
+
+message AuthenticateRequest {}
+message AuthenticateResponse {
+  string identity_token = 1;
+}
