@@ -5,23 +5,19 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 
-// /auth/sign-in, /users, /repositories and /nodes are also SPA routes: page loads stay with vite, fetches go to the BFF.
-// Host is kept (no changeOrigin): the BFF's CrossOriginProtection falls back to Origin == Host when a browser
-// omits Sec-Fetch-Site, and a rewritten Host (bff:8080) would reject every same-origin POST.
-const bff: ProxyOptions = {
-  target: process.env.BFF_URL ?? 'http://localhost:8080',
-  bypass: (req) => (req.headers.accept?.includes('text/html') ? req.url : undefined),
+// Host is kept (no changeOrigin): the gateway's CrossOriginProtection falls back to Origin == Host when a browser
+// omits Sec-Fetch-Site, and a rewritten Host (gateway:8080) would reject every same-origin POST.
+const gateway: ProxyOptions = {
+  target: process.env.GATEWAY_URL ?? 'http://localhost:8080',
 }
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), tailwindcss(), vueDevTools()],
-  // Same-origin BFF in dev: the session cookie is SameSite=Strict and no CORS is needed.
+  // Same-origin API in dev: the session cookie is SameSite=Strict and no CORS is needed.
   server: {
     allowedHosts: ['web.hive.orb.local'],
-    proxy: Object.fromEntries(
-      ['/webauthn', '/auth', '/users', '/repositories', '/nodes'].map((prefix) => [prefix, bff]),
-    ),
+    proxy: { '/api': gateway },
   },
   resolve: {
     alias: {

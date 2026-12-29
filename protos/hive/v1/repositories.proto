@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package hive.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// RepositoryService manages the git repositories that Hive deploys from. Users read; writes need an admin.
+//
+// The URL decides the credentials: https://host/path takes an optional username and password (or token),
+// ssh://[user@]host[:port]/path or user@host:path takes an SSH private key. URLs carry no credentials.
+service RepositoryService {
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {
+    option (google.api.http) = {get: "/api/repositories"};
+  }
+  rpc GetRepository(GetRepositoryRequest) returns (GetRepositoryResponse) {
+    option (google.api.http) = {
+      get: "/api/repositories/{id}"
+      response_body: "repository"
+    };
+  }
+  // CreateRepository connects to the repository first and stores it only if that works.
+  rpc CreateRepository(CreateRepositoryRequest) returns (CreateRepositoryResponse) {
+    option (google.api.http) = {
+      post: "/api/repositories"
+      body: "repository"
+      response_body: "repository"
+    };
+  }
+  rpc UpdateRepository(UpdateRepositoryRequest) returns (UpdateRepositoryResponse) {
+    option (google.api.http) = {
+      put: "/api/repositories/{id}"
+      body: "repository"
+      response_body: "repository"
+    };
+  }
+  rpc DeleteRepository(DeleteRepositoryRequest) returns (DeleteRepositoryResponse) {
+    option (google.api.http) = {delete: "/api/repositories/{id}"};
+  }
+}
+
+// Repository never contains the secrets, only whether they are set.
+message Repository {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+  string username = 4;
+  bool insecure = 5;
+  bool has_password = 6;
+  bool has_ssh_private_key = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message RepositoryInput {
+  // The server also checks the form of the URL and that the credentials fit it.
+  string url = 1 [(buf.validate.field).cel = {
+    id: "invalid_repo_url"
+    message: "URL must be https://host/path, ssh://[user@]host[:port]/path or user@host:path, without a password"
+    expression: "this != '' && size(bytes(this)) <= 2048 && !this.matches('\\\\p{Cc}')"
+  }];
+  string name = 2 [(buf.validate.field).cel = {
+    id: "invalid_repo_name"
+    message: "Name must be at most 255 characters"
+    expression: "size(bytes(this)) <= 255 && !this.matches('\\\\p{Cc}')"
+  }];
+  string username = 3;
+  // Password or token. On update, absent keeps the stored one and "" clears it.
+  optional string password = 4;
+  // Unencrypted PEM or OpenSSH private key. On update, absent keeps the stored one and "" clears it.
+  optional string ssh_private_key = 5;
+  // Skips TLS verification (https) or host key verification (ssh).
+  bool insecure = 6;
+}
+
+message ListRepositoriesRequest {
+  // next_cursor or previous_cursor of a page; absent for the first page.
+  optional string cursor = 1 [(buf.validate.field).cel = {
+    id: "bad_request"
+    message: "Malformed cursor"
+    expression: "this.matches('^(after|before):[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')"
+  }];
+}
+message ListRepositoriesResponse {
+  // Up to 10 repositories, oldest first.
+  repeated Repository repositories = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // Absent on the first page.
+  optional string previous_cursor = 3;
+}
+
+message GetRepositoryRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+message GetRepositoryResponse {
+  Repository repository = 1;
+}
+
+message CreateRepositoryRequest {
+  RepositoryInput repository = 1 [(buf.validate.field).required = true];
+}
+message CreateRepositoryResponse {
+  Repository repository = 1;
+}
+
+message UpdateRepositoryRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  RepositoryInput repository = 2 [(buf.validate.field).required = true];
+}
+message UpdateRepositoryResponse {
+  Repository repository = 1;
+}
+
+message DeleteRepositoryRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+message DeleteRepositoryResponse {}

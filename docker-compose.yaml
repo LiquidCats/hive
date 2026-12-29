@@ -1,26 +1,65 @@
-# Local development: BFF with hot reload (air) + vite dev server.
+# Local development: the three Hive processes with hot reload (air) + vite dev server.
 #   docker compose up
 #   open http://localhost:5173
+x-hive: &hive
+  build:
+    context: .
+    dockerfile: build/dev/Dockerfile
+  networks:
+    - hive
+  labels:
+  - dev.orbstack.https-port=50051
+  - dev.orbstack.http-port=50051
+
+x-environment: &environment
+  CGO_ENABLED: "1"
+  GOOS: linux
+  GOMEMLIMIT: 256MiB
+  LOGS_LEVEL: debug
+
 services:
-  bff:
-    build:
-      context: .
-      dockerfile: build/dev/Dockerfile
+  # The only service the browser reaches (through vite).
+  gateway:
+    <<: *hive
     environment:
-      MODULE_NAME: bff
-      CGO_ENABLED: "1"
-      GOOS: linux
-      GOMEMLIMIT: 256MiB
+      <<: *environment
+      MODULE_NAME: gateway
+      GATEWAY_HTTP_PORT: "8080"
+      GATEWAY_AUTH_ADDR: auth:50051
+      GATEWAY_RECONCILER_ADDR: reconciler:50051
+      GATEWAY_TRUSTED_ORIGINS: https://web.hive.orb.local
+    volumes: &volumes
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    depends_on:
+      - auth
+      - reconciler
+
+  auth:
+    <<: *hive
+    environment:
+      <<: *environment
+      MODULE_NAME: auth
       # Passkeys are bound to the page the browser shows, i.e. the vite origin.
       AUTH_RP_DISPLAY_NAME: Hive
       AUTH_RP_ID: web.hive.orb.local
       AUTH_RP_ORIGINS: https://web.hive.orb.local
       AUTH_SESSION_TTL: 24h
-      DB_PATH: /app/tmp/hive.db
+      # Dev only, never reuse: signs identity tokens. RECONCILER_IDENTITY_PUBLIC_KEY below is its public half.
+      AUTH_IDENTITY_PRIVATE_KEY: ZGV2LW9ubHktaGl2ZS1pZGVudGl0eS1rZXktMzJieXQ=
+      DB_PATH: /app/tmp/auth.db
+    volumes: *volumes
+
+  reconciler:
+    <<: *hive
+    environment:
+      <<: *environment
+      MODULE_NAME: reconciler
+      RECONCILER_IDENTITY_PUBLIC_KEY: VCg1IMBNzTY/hZ50c7zL39XDZdFh69WODV5YeVjJk/Y=
       # Dev only, never reuse: seals repository secrets. Generate one with `openssl rand -base64 32`.
-      DB_ENCRYPTION_KEY: ZGV2LW9ubHktaGl2ZS1lbmNyeXB0aW9uLWtleS0zMmI=
-      HTTP_PORT: "8080"
-      LOGS_LEVEL: debug
+      REPOSITORIES_ENCRYPTION_KEY: ZGV2LW9ubHktaGl2ZS1lbmNyeXB0aW9uLWtleS0zMmI=
+      DB_PATH: /app/tmp/reconciler.db
     volumes:
       - .:/app
       # Nodes management talks to the host's Docker; it must be a swarm manager (`docker swarm init`).
@@ -31,18 +70,25 @@ services:
 
   web:
     image: node:lts-alpine
+    labels:
+      - dev.orbstack.http-port=5173
     working_dir: /app
     # Host node_modules hold macOS native binaries; install Linux ones into the volume.
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
     environment:
-      BFF_URL: http://bff:8080
+      GATEWAY_URL: http://gateway:8080
     ports:
       - "5173:5173"
     volumes:
       - ./web:/app
       - web-node-modules:/app/node_modules
+    networks:
+      - hive
     depends_on:
-      - bff
+      - gateway
+
+networks:
+  hive:
 
 volumes:
   go-mod:

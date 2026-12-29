@@ -1,12 +1,26 @@
 version: "2"
 sql:
   - engine: "sqlite"
-    queries: "internal/modules/bff/internal/adapter/outbound/sqlite/queries"
-    schema: "internal/modules/bff/internal/adapter/outbound/sqlite/migrations"
+    queries: "internal/modules/auth/queries"
+    schema: "internal/modules/auth/migrations"
     gen:
       go:
-        package: "db"
-        out: "internal/modules/bff/internal/adapter/outbound/sqlite/db"
+        package: "database"
+        out: "internal/modules/auth/internal/adapter/outbound/database"
+        emit_interface: true
+        overrides:
+          - db_type: "blob"
+            go_type:
+              import: "uuid"
+              type: "UUID"
+  - engine: "sqlite"
+    queries: "internal/modules/repositories/queries"
+    schema: "internal/modules/repositories/migrations"
+    gen:
+      go:
+        package: "database"
+        out: "internal/modules/repositories/internal/adapter/outbound/database"
+        emit_interface: true
         overrides:
           - db_type: "blob"
             go_type:
